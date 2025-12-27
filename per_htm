@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>垂直線小教室</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Yusei+Magic&display=swap" rel="stylesheet">
+    <!-- 引入圖示庫 -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Yusei Magic', 'Noto Sans TC', sans-serif;
+            background-color: #FFFbeb; /* 鵝黃色背景，護眼且活潑 */
+            user-select: none; /* 防止選取文字干擾拖曳 */
+        }
+
+        .card {
+            background: white;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s;
+        }
+
+        .btn-primary {
+            background-color: #F59E0B; /* 琥珀色 */
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 9999px;
+            font-weight: bold;
+            box-shadow: 0 4px 0 #D97706;
+            transition: all 0.1s;
+            cursor: pointer;
+        }
+
+        .btn-primary:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #D97706;
+        }
+
+        .draggable-tool {
+            cursor: grab;
+            filter: drop-shadow(5px 5px 5px rgba(0,0,0,0.3));
+            touch-action: none; /* 防止觸控時捲動頁面 */
+        }
+        .draggable-tool:active {
+            cursor: grabbing;
+        }
+
+        /* 用於直角標記的動畫 */
+        @keyframes drawSquare {
+            0% { width: 0; height: 0; opacity: 0;}
+            50% { width: 20px; height: 0; opacity: 1;}
+            100% { width: 20px; height: 20px; opacity: 1;}
+        }
+
+        .right-angle-mark {
+            position: absolute;
+            border-top: 3px solid #EF4444;
+            border-left: 3px solid #EF4444;
+            width: 20px;
+            height: 20px;
+            display: none;
+        }
+
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            animation: fall linear forwards;
+            z-index: 100;
+        }
+
+        @keyframes fall {
+            to { transform: translateY(100vh) rotate(720deg); }
+        }
+
+        .hidden-section {
+            display: none;
+        }
+        
+        .active-section {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen text-gray-800 overflow-x-hidden">
+
+    <!-- 頂部導航 -->
+    <nav class="bg-yellow-400 p-4 shadow-md sticky top-0 z-50">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-bold text-white flex items-center gap-2">
+                <i data-lucide="ruler" class="w-8 h-8"></i> 垂直線小教室
+            </h1>
+            <div class="space-x-2 hidden md:block">
+                <button onclick="showSection('intro')" class="px-3 py-1 bg-white/30 rounded hover:bg-white/50 text-white font-bold">學習</button>
+                <button onclick="showSection('tool')" class="px-3 py-1 bg-white/30 rounded hover:bg-white/50 text-white font-bold">工具</button>
+                <button onclick="showSection('game')" class="px-3 py-1 bg-white/30 rounded hover:bg-white/50 text-white font-bold">遊戲</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-3xl mx-auto p-4 pb-20">
+
+        <!-- 1. 學習區 (Intro) -->
+        <section id="intro" class="active-section space-y-6">
+            <div class="card p-6 text-center bg-white border-4 border-yellow-200">
+                <h2 class="text-3xl font-bold text-yellow-600 mb-4">什麼是垂直線？</h2>
+                
+                <div class="relative h-64 bg-blue-50 rounded-xl flex justify-center items-center overflow-hidden mb-4 border-2 border-dashed border-blue-200">
+                    <!-- 動畫演示區 -->
+                    <div class="relative">
+                        <!-- 橫線 -->
+                        <div class="absolute bg-gray-800 h-2 w-64 top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2"></div>
+                        <!-- 豎線 -->
+                        <div class="absolute bg-gray-800 w-2 h-48 left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2 origin-bottom transition-all duration-1000" id="anim-line"></div>
+                        
+                        <!-- 直角記號 -->
+                        <div id="demo-angle-mark" class="absolute w-8 h-8 border-r-4 border-b-4 border-red-500 top-[-32px] left-[-32px] opacity-0 transition-opacity duration-500"></div>
+                        <div class="absolute w-4 h-4 bg-gray-800 rounded-full left-1/2 top-0 transform -translate-x-1/2 -translate-y-1/2"></div>
+                    </div>
+                </div>
+
+                <div class="text-xl leading-relaxed text-left">
+                    <p class="mb-2">想像一下：</p>
+                    <ul class="list-disc list-inside space-y-2 ml-4">
+                        <li>當兩條直線相交，形成一個<span class="text-red-500 font-bold text-2xl mx-1">直角 (90°)</span>時。</li>
+                        <li>我們就說這兩條線<span class="bg-yellow-200 px-2 rounded">互相垂直</span>。</li>
+                        <li>就像牆壁和地板的關係一樣！</li>
+                    </ul>
+                </div>
+
+                <div class="mt-6 flex justify-center gap-4">
+                    <button onclick="playAnimation(false)" class="bg-gray-200 px-4 py-2 rounded-lg hover:bg-gray-300 font-bold">看看歪掉的線</button>
+                    <button onclick="playAnimation(true)" class="btn-primary">看看垂直線</button>
+                </div>
+            </div>
+
+            <div class="text-center mt-8">
+                <button onclick="showSection('tool')" class="btn-primary text-xl shadow-lg animate-bounce">
+                    下一步：試試用尺量 <i data-lucide="arrow-right" class="inline ml-1"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. 工具體驗區 (Tool) -->
+        <section id="tool" class="hidden-section space-y-6">
+            <div class="card p-6 bg-white border-4 border-blue-200">
+                <h2 class="text-2xl font-bold text-blue-600 mb-2">我是小工程師：用三角尺檢查</h2>
+                <p class="text-gray-600 mb-4">拖曳下面的三角尺，把它的「直角」對準圖形的角落，看看是否完全重合？</p>
+
+                <!-- 互動區域 -->
+                <div class="relative h-[400px] bg-slate-100 rounded-xl border-2 border-slate-300 overflow-hidden touch-none" id="measure-playground">
+                    
+                    <!-- 待測圖形 A (垂直) -->
+                    <div class="absolute top-10 left-10">
+                        <svg width="100" height="100">
+                            <line x1="10" y1="10" x2="10" y2="90" stroke="black" stroke-width="5" stroke-linecap="round"/>
+                            <line x1="10" y1="90" x2="90" y2="90" stroke="black" stroke-width="5" stroke-linecap="round"/>
+                            <text x="20" y="50" fill="#666">圖形 A</text>
+                        </svg>
+                    </div>
+
+                    <!-- 待測圖形 B (非垂直) -->
+                    <div class="absolute top-10 right-10">
+                        <svg width="100" height="100">
+                            <line x1="40" y1="10" x2="10" y2="90" stroke="black" stroke-width="5" stroke-linecap="round"/>
+                            <line x1="10" y1="90" x2="90" y2="90" stroke="black" stroke-width="5" stroke-linecap="round"/>
+                            <text x="30" y="50" fill="#666">圖形 B</text>
+                        </svg>
+                    </div>
+
+                    <!-- 待測圖形 C (十字垂直) -->
+                    <div class="absolute bottom-10 left-1/2 transform -translate-x-1/2">
+                        <svg width="120" height="120">
+                            <line x1="60" y1="10" x2="60" y2="110" stroke="black" stroke-width="5" />
+                            <line x1="10" y1="60" x2="110" y2="60" stroke="black" stroke-width="5" />
+                            <text x="70" y="40" fill="#666">圖形 C</text>
+                        </svg>
+                    </div>
+
+                    <!-- 可拖曳的三角尺 -->
+                    <div id="ruler" class="draggable-tool absolute left-[40%] top-[40%] w-32 h-32 pointer-events-auto" style="z-index: 50;">
+                        <svg viewBox="0 0 100 100" width="100%" height="100%">
+                            <!-- 三角尺本體 -->
+                            <path d="M10 10 L10 90 L90 90 Z" fill="rgba(255, 215, 0, 0.6)" stroke="#D97706" stroke-width="2"/>
+                            <!-- 刻度裝飾 -->
+                            <line x1="10" y1="20" x2="15" y2="20" stroke="#D97706" stroke-width="1"/>
+                            <line x1="10" y1="30" x2="15" y2="30" stroke="#D97706" stroke-width="1"/>
+                            <line x1="20" y1="90" x2="20" y2="85" stroke="#D97706" stroke-width="1"/>
+                            <line x1="30" y1="90" x2="30" y2="85" stroke="#D97706" stroke-width="1"/>
+                            <!-- 直角標記 -->
+                            <rect x="10" y="80" width="10" height="10" fill="none" stroke="red" stroke-width="1"/>
+                            <text x="30" y="70" font-size="12" fill="#92400E" font-weight="bold">直角尺</text>
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="bg-yellow-50 p-4 rounded-lg mt-4">
+                    <p class="font-bold text-yellow-800">💡 小提示：</p>
+                    <p>如果圖形的角落和三角尺的直角完全貼合，那就是<span class="text-red-500 font-bold">互相垂直</span>喔！</p>
+                </div>
+            </div>
+
+            <div class="flex justify-between mt-8">
+                <button onclick="showSection('intro')" class="px-4 py-2 bg-gray-200 rounded-full hover:bg-gray-300 font-bold">上一步</button>
+                <button onclick="showSection('game')" class="btn-primary text-xl shadow-lg">
+                    挑戰遊戲 <i data-lucide="gamepad-2" class="inline ml-1"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. 遊戲挑戰區 (Game) -->
+        <section id="game" class="hidden-section space-y-6">
+            <div class="card p-6 bg-white border-4 border-green-200">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-bold text-green-600">眼力大考驗</h2>
+                    <div class="bg-green-100 px-4 py-2 rounded-lg">
+                        <span class="text-sm text-green-800">分數:</span>
+                        <span id="score" class="text-2xl font-bold text-green-600">0</span>
+                    </div>
+                </div>
+                
+                <p class="text-lg mb-4 text-center">請點選所有 <span class="text-red-500 font-bold bg-yellow-100 px-2 rounded">互相垂直</span> 的線條組合！</p>
+
+                <!-- 遊戲網格 -->
+                <div id="game-grid" class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <!-- 遊戲內容由 JS 生成 -->
+                </div>
+
+                <div id="feedback-msg" class="h-8 text-center font-bold text-lg mt-2"></div>
+            </div>
+
+            <div class="flex justify-between mt-8">
+                <button onclick="showSection('tool')" class="px-4 py-2 bg-gray-200 rounded-full hover:bg-gray-300 font-bold">回到工具</button>
+                <button onclick="resetGame()" class="px-4 py-2 bg-green-500 text-white rounded-full hover:bg-green-600 font-bold shadow">重新開始遊戲</button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 底部版權 -->
+    <footer class="text-center p-4 text-gray-400 text-sm">
+        <p>快樂數學 - 垂直線單元</p>
+    </footer>
+
+    <script>
+        // 初始化 Icons
+        lucide.createIcons();
+
+        // --- 1. 導航邏輯 ---
+        function showSection(id) {
+            document.querySelectorAll('section').forEach(sec => {
+                sec.classList.remove('active-section');
+                sec.classList.add('hidden-section');
+            });
+            const target = document.getElementById(id);
+            target.classList.remove('hidden-section');
+            target.classList.add('active-section');
+            
+            // 如果進入遊戲區，重置遊戲
+            if(id === 'game') {
+                if(document.getElementById('game-grid').children.length === 0) {
+                    initGame();
+                }
+            }
+        }
+
+        // --- 2. 學習區動畫 ---
+        function playAnimation(isVertical) {
+            const line = document.getElementById('anim-line');
+            const mark = document.getElementById('demo-angle-mark');
+            
+            mark.style.opacity = '0';
+            
+            if (isVertical) {
+                // 設為垂直
+                line.style.transform = 'translate(-50%, -50%) rotate(0deg)';
+                setTimeout(() => {
+                    mark.style.top = '50%';
+                    mark.style.left = '50%';
+                    mark.style.transform = 'translate(-100%, -100%)';
+                    mark.style.opacity = '1';
+                }, 1000);
+            } else {
+                // 設為歪斜
+                line.style.transform = 'translate(-50%, -50%) rotate(20deg)';
+            }
+        }
+
+        // --- 3. 拖曳工具邏輯 (直角尺) ---
+        const ruler = document.getElementById('ruler');
+        const container = document.getElementById('measure-playground');
+        let isDragging = false;
+        let currentX;
+        let currentY;
+        let initialX;
+        let initialY;
+        let xOffset = 0;
+        let yOffset = 0;
+
+        container.addEventListener("touchstart", dragStart, false);
+        container.addEventListener("touchend", dragEnd, false);
+        container.addEventListener("touchmove", drag, false);
+
+        container.addEventListener("mousedown", dragStart, false);
+        container.addEventListener("mouseup", dragEnd, false);
+        container.addEventListener("mousemove", drag, false);
+
+        function dragStart(e) {
+            if (e.target.closest('#ruler')) {
+                if (e.type === "touchstart") {
+                    initialX = e.touches[0].clientX - xOffset;
+                    initialY = e.touches[0].clientY - yOffset;
+                } else {
+                    initialX = e.clientX - xOffset;
+                    initialY = e.clientY - yOffset;
+                }
+                isDragging = true;
+            }
+        }
+
+        function dragEnd(e) {
+            initialX = currentX;
+            initialY = currentY;
+            isDragging = false;
+        }
+
+        function drag(e) {
+            if (isDragging) {
+                e.preventDefault();
+                if (e.type === "touchmove") {
+                    currentX = e.touches[0].clientX - initialX;
+                    currentY = e.touches[0].clientY - initialY;
+                } else {
+                    currentX = e.clientX - initialX;
+                    currentY = e.clientY - initialY;
+                }
+
+                xOffset = currentX;
+                yOffset = currentY;
+
+                setTranslate(currentX, currentY, ruler);
+            }
+        }
+
+        function setTranslate(xPos, yPos, el) {
+            el.style.transform = "translate3d(" + xPos + "px, " + yPos + "px, 0)";
+        }
+
+        // --- 4. 遊戲邏輯 ---
+        let score = 0;
+        const gameGrid = document.getElementById('game-grid');
+        const scoreEl = document.getElementById('score');
+        const feedbackEl = document.getElementById('feedback-msg');
+
+        // SVG 圖形生成器
+        function createSVG(type, id) {
+            const svgNS = "http://www.w3.org/2000/svg";
+            const svg = document.createElementNS(svgNS, "svg");
+            svg.setAttribute("viewBox", "0 0 100 100");
+            svg.setAttribute("class", "w-full h-32 cursor-pointer hover:bg-gray-50 rounded transition border-2 border-transparent");
+            svg.dataset.id = id;
+            
+            // 隨機顏色
+            const colors = ["#3B82F6", "#EF4444", "#10B981", "#8B5CF6"];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+
+            // 定義不同的線條組合
+            if (type === 'vertical') {
+                svg.dataset.correct = "true";
+                // L型垂直
+                const g = document.createElementNS(svgNS, "g");
+                g.setAttribute("stroke", color);
+                g.setAttribute("stroke-width", "6");
+                g.setAttribute("stroke-linecap", "round");
+                
+                // 隨機旋轉角度 0, 90, 180, 270，但保持形狀垂直
+                const rotation = [0, 90, 180, 270][Math.floor(Math.random()*4)];
+                g.setAttribute("transform", `rotate(${rotation}, 50, 50)`);
+
+                const line1 = document.createElementNS(svgNS, "line");
+                line1.setAttribute("x1", "20"); line1.setAttribute("y1", "20");
+                line1.setAttribute("x2", "20"); line1.setAttribute("y2", "80");
+                
+                const line2 = document.createElementNS(svgNS, "line");
+                line2.setAttribute("x1", "20"); line2.setAttribute("y1", "80");
+                line2.setAttribute("x2", "80"); line2.setAttribute("y2", "80");
+
+                g.appendChild(line1);
+                g.appendChild(line2);
+                svg.appendChild(g);
+
+            } else if (type === 'cross-vertical') {
+                svg.dataset.correct = "true";
+                // 十字垂直
+                const g = document.createElementNS(svgNS, "g");
+                g.setAttribute("stroke", color);
+                g.setAttribute("stroke-width", "6");
+                
+                const rotation = Math.random() * 360; // 十字可以任意旋轉，依然垂直
+                g.setAttribute("transform", `rotate(${rotation}, 50, 50)`);
+
+                const line1 = document.createElementNS(svgNS, "line");
+                line1.setAttribute("x1", "50"); line1.setAttribute("y1", "10");
+                line1.setAttribute("x2", "50"); line1.setAttribute("y2", "90");
+
+                const line2 = document.createElementNS(svgNS, "line");
+                line2.setAttribute("x1", "10"); line2.setAttribute("y1", "50");
+                line2.setAttribute("x2", "90"); line2.setAttribute("y2", "50");
+
+                g.appendChild(line1);
+                g.appendChild(line2);
+                svg.appendChild(g);
+
+            } else {
+                svg.dataset.correct = "false";
+                // 非垂直 (銳角或鈍角)
+                const g = document.createElementNS(svgNS, "g");
+                g.setAttribute("stroke", color);
+                g.setAttribute("stroke-width", "6");
+                g.setAttribute("stroke-linecap", "round");
+
+                // 隨機角度
+                const rotation = Math.random() * 360;
+                g.setAttribute("transform", `rotate(${rotation}, 50, 50)`);
+
+                const line1 = document.createElementNS(svgNS, "line");
+                line1.setAttribute("x1", "50"); line1.setAttribute("y1", "50");
+                line1.setAttribute("x2", "50"); line1.setAttribute("y2", "10");
+
+                const line2 = document.createElementNS(svgNS, "line");
+                line2.setAttribute("x1", "50"); line2.setAttribute("y1", "50");
+                // 計算第二條線的終點，確保不是 90度
+                // 偏移角度 45 或 135
+                const isObtuse = Math.random() > 0.5;
+                const x2 = isObtuse ? 90 : 80;
+                const y2 = isObtuse ? 80 : 20;
+
+                line2.setAttribute("x2", x2); line2.setAttribute("y2", y2);
+
+                g.appendChild(line1);
+                g.appendChild(line2);
+                svg.appendChild(g);
+            }
+
+            return svg;
+        }
+
+        function initGame() {
+            score = 0;
+            scoreEl.innerText = score;
+            gameGrid.innerHTML = '';
+            feedbackEl.innerText = "點選正確的垂直線！";
+            feedbackEl.className = "h-8 text-center font-bold text-lg mt-2 text-gray-600";
+
+            // 生成 6 個圖形，隨機分配正確答案
+            const types = ['vertical', 'cross-vertical', 'wrong', 'wrong', 'wrong', 'vertical'];
+            // 洗牌
+            types.sort(() => Math.random() - 0.5);
+
+            types.forEach((type, index) => {
+                const wrapper = document.createElement('div');
+                wrapper.className = "bg-white p-2 rounded shadow-sm border border-gray-100 flex justify-center items-center";
+                const svg = createSVG(type, index);
+                
+                svg.addEventListener('click', function() {
+                    handleGameClick(this, wrapper);
+                });
+
+                wrapper.appendChild(svg);
+                gameGrid.appendChild(wrapper);
+            });
+        }
+
+        function handleGameClick(svg, wrapper) {
+            if (svg.dataset.clicked) return; // 已經點過
+
+            if (svg.dataset.correct === "true") {
+                // 答對
+                svg.dataset.clicked = "true";
+                wrapper.style.backgroundColor = "#D1FAE5"; // Green bg
+                svg.style.borderColor = "#10B981";
+                score += 10;
+                scoreEl.innerText = score;
+                feedbackEl.innerText = "答對了！這是垂直線！🎉";
+                feedbackEl.className = "h-8 text-center font-bold text-lg mt-2 text-green-600";
+                createConfetti();
+            } else {
+                // 答錯
+                wrapper.classList.add('animate-pulse');
+                wrapper.style.backgroundColor = "#FEE2E2"; // Red bg
+                feedbackEl.innerText = "再看清楚一點喔，這不是直角。🤔";
+                feedbackEl.className = "h-8 text-center font-bold text-lg mt-2 text-red-500";
+                setTimeout(() => wrapper.classList.remove('animate-pulse'), 500);
+            }
+        }
+
+        function resetGame() {
+            initGame();
+        }
+
+        // 彩帶特效
+        function createConfetti() {
+            const colors = ['#f00', '#0f0', '#00f', '#ff0', '#0ff'];
+            for (let i = 0; i < 20; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = Math.random() * 100 + 'vw';
+                confetti.style.top = '-10px';
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.animationDuration = (Math.random() * 2 + 1) + 's';
+                document.body.appendChild(confetti);
+
+                setTimeout(() => {
+                    confetti.remove();
+                }, 3000);
+            }
+        }
+
+        // 頁面載入時初始化
+        playAnimation(true);
+
+    </script>
+</body>
+</html>
